@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>별빛 제빵소 클리커</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Jua & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #FFF8EE;
+      --bg-warm: #FDEBD0;
+      --choco-dark: #3E2723;
+      --choco-mid: #5D4037;
+      --amber-gold: #F59E0B;
+      --star-glow: rgba(251, 191, 36, 0.55);
+    }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: radial-gradient(circle at 20% 20%, #FFFDF9 0%, #FFF3E0 55%, #FDE2B8 100%);
+      color: var(--choco-dark);
+      user-select: none;
+      -webkit-user-select: none;
+      overflow-x: hidden;
+    }
+
+    .font-title {
+      font-family: 'Jua', sans-serif;
+    }
+
+    /* 은은한 배경 별빛 파티클 */
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.25; transform: scale(0.9); }
+      50% { opacity: 0.9; transform: scale(1.15); }
+    }
+
+    .bg-star {
+      position: fixed;
+      pointer-events: none;
+      animation: twinkle 3.5s infinite ease-in-out;
+      z-index: 0;
+    }
+
+    /* 메인 별빛 빵 둥실둥실 & 후광 회전 */
+    @keyframes floatBread {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-10px) rotate(1.5deg); }
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .bread-float {
+      animation: floatBread 3.2s ease-in-out infinite;
+    }
+
+    .sunburst-spin {
+      animation: spinSlow 24s linear infinite;
+    }
+
+    /* 클릭 시 쫀득하게 눌리는 효과 */
+    .bread-btn {
+      transition: transform 0.08s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .bread-btn:active,
+    .bread-clicked {
+      transform: scale(0.89) !important;
+    }
+
+    /* 클릭 시 떠오르는 +N 텍스트 */
+    @keyframes floatUpFade {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(0.9);
+      }
+      30% {
+        transform: translate(-50%, -28px) scale(1.15);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -85px) scale(1);
+      }
+    }
+
+    .floating-text {
+      position: fixed;
+      pointer-events: none;
+      font-family: 'Jua', sans-serif;
+      font-weight: 700;
+      color: #D97706;
+      text-shadow: 0 2px 0 #FFF, 0 0 10px rgba(251, 191, 36, 0.8);
+      animation: floatUpFade 0.85s ease-out forwards;
+      z-index: 50;
+    }
+
+    /* 황금 별빵 이벤트 애니메이션 */
+    @keyframes goldenPulse {
+      0%, 100% { transform: scale(1) rotate(-6deg); filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.85)); }
+      50% { transform: scale(1.14) rotate(6deg); filter: drop-shadow(0 0 24px rgba(251, 191, 36, 1)); }
+    }
+
+    .golden-star-bread {
+      position: fixed;
+      z-index: 60;
+      cursor: pointer;
+      animation: goldenPulse 1.1s infinite ease-in-out;
+      transition: opacity 0.3s ease;
+    }
+
+    /* 피버 모드 테두리 빛남 */
+    @keyframes frenzyBorder {
+      0%, 100% { box-shadow: inset 0 0 25px rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: inset 0 0 55px rgba(251, 191, 36, 0.85); }
+    }
+
+    .frenzy-active {
+      animation: frenzyBorder 1s infinite ease-in-out;
+    }
+
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FFF3E0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #E0B989;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #C8965E;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative">
+
+  <!-- 장식용 배경 반짝이 요소 -->
+  <div id="bgStarsContainer" aria-hidden="true"></div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
+
+  <!-- 황금 별빵 이벤트 스폰 영역 -->
+  <div id="goldenEventLayer"></div>
+
+  <!-- 상단 헤더 -->
+  <header class="relative z-10 bg-white/80 backdrop-blur-md border-b border-amber-200/80 shadow-sm px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="text-3xl drop-shadow-sm">🌟</span>
+        <div>
+          <h1 class="font-title text-2xl sm:text-3xl text-amber-900 tracking-wide leading-none">
+            별빛 제빵소 클리커
+          </h1>
+          <p class="text-xs text-amber-700/80 mt-0.5 font-medium">밤하늘의 별가루로 굽는 달콤한 기적</p>
+        </div>
+      </div>
+
+      <!-- 유틸리티 버튼 (효과음, 수동 저장, 업적, 초기화) -->
+      <div class="flex items-center gap-2">
+        <button id="btnSoundToggle" onclick="toggleSound()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs sm:text-sm font-bold transition shadow-sm border border-amber-300/60" title="효과음 켜기/끄기">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden sm:inline" id="soundLabel">효과음 켜짐</span>
+        </button>
+
+        <button onclick="openAchievementsModal()" class="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs sm:text-sm font-bold transition shadow-sm border border-amber-300/60">
+          <span>🏆</span>
+          <span>업적</span>
+          <span id="achBadgeCount" class="ml-0.5 px-1.5 py-0.5 text-[11px] bg-amber-500 text-white rounded-full">0/8</span>
+        </button>
+
+        <button onclick="manualSave()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs sm:text-sm font-bold transition shadow-sm border border-emerald-300/60">
+          <span>💾</span>
+          <span class="hidden sm:inline">저장</span>
+        </button>
+
+        <button onclick="openResetModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 text-xs sm:text-sm font-bold transition shadow-sm border border-rose-300/60">
+          <span>🔄</span>
+          <span class="hidden sm:inline">초기화</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 피버 모드 배너 (활성 시 표시) -->
+  <div id="frenzyBanner" class="hidden relative z-20 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-amber-950 font-title text-center py-1.5 px-4 shadow-md text-sm sm:text-base tracking-wide">
+    ✨ 황금 별빛 피버 타임! 모든 생산량 2배! (<span id="frenzyTimer">15</span>초 남음) ✨
+  </div>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- 좌측 패널: 제빵소 메인 클리커 & 현황 -->
+    <section class="lg:col-span-5 bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-amber-200/80 flex flex-col items-center text-center relative overflow-hidden">
+      <!-- 상단 재화 표시 카드 -->
+      <div class="w-full bg-gradient-to-b from-amber-50 to-orange-100/70 rounded-2xl p-4 sm:p-5 border border-amber-200 shadow-inner mb-6">
+        <div class="text-xs sm:text-sm font-bold text-amber-800/80 uppercase tracking-wider mb-1">보유 중인 별빛 빵</div>
+        <div class="font-title text-4xl sm:text-5xl text-amber-950 tracking-tight break-all" id="breadCountDisplay">
+          0개
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-amber-200/80 grid grid-cols-2 gap-2 text-xs sm:text-sm">
+          <div class="bg-white/80 rounded-xl py-2 px-3 border border-amber-100">
+            <span class="text-amber-700 block text-[11px] font-medium">초당 생산량 (CPS)</span>
+            <span class="font-bold text-amber-950 text-sm sm:text-base" id="cpsDisplay">0개/초</span>
+          </div>
+          <div class="bg-white/80 rounded-xl py-2 px-3 border border-amber-100">
+            <span class="text-amber-700 block text-[11px] font-medium">클릭당 생산량 (CPC)</span>
+            <span class="font-bold text-amber-950 text-sm sm:text-base" id="cpcDisplay">1개/클릭</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 중앙 클릭 가능한 별빛 빵 영역 -->
+      <div class="relative my-4 sm:my-6 flex items-center justify-center w-64 h-64 sm:w-72 sm:h-72">
+        <!-- 회전하는 따뜻한 후광 -->
+        <div class="absolute inset-0 rounded-full bg-gradient-to-tr from-amber-300/30 via-yellow-200/40 to-orange-300/30 blur-xl sunburst-spin pointer-events-none"></div>
+        <div class="absolute inset-4 rounded-full border-2 border-dashed border-amber-300/70 sunburst-spin pointer-events-none"></div>
+
+        <!-- 인터랙티브 별 모양 빵 SVG 버튼 -->
+        <button id="mainBreadBtn" onclick="handleBreadClick(event)" aria-label="별빛 빵 굽기" class="bread-btn bread-float relative z-10 w-52 h-52 sm:w-60 sm:h-60 rounded-full flex items-center justify-center focus:outline-none">
+          <svg viewBox="0 0 240 240" class="w-full h-full drop-shadow-[0_14px_20px_rgba(180,83,9,0.35)]">
+            <defs>
+              <radialGradient id="breadGrad" cx="42%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#FFE082" />
+                <stop offset="55%" stop-color="#F59E0B" />
+                <stop offset="92%" stop-color="#B45309" />
+                <stop offset="100%" stop-color="#78350F" />
+              </radialGradient>
+              <radialGradient id="glazeGrad" cx="40%" cy="30%" r="60%">
+                <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="#FDE68A" stop-opacity="0.75" />
+              </radialGradient>
+            </defs>
+
+            <!-- 둥글둥글 구워진 별 모양 빵 본체 -->
+            <path d="M120 18
+                     C132 18, 144 62, 154 70
+                     C164 78, 210 76, 214 88
+                     C218 100, 182 130, 178 142
+                     C174 154, 194 196, 184 204
+                     C174 212, 134 186, 120 186
+                     C106 186, 66 212, 56 204
+                     C46 196, 66 154, 62 142
+                     C58 130, 22 100, 26 88
+                     C30 76, 76 78, 86 70
+                     C96 62, 108 18, 120 18 Z"
+                  fill="url(#breadGrad)" stroke="#92400E" stroke-width="5" stroke-linejoin="round" />
+
+            <!-- 달콤한 슈가 글레이즈 하이라이트 -->
+            <path d="M120 34
+                     C129 34, 138 68, 146 75
+                     C154 82, 188 81, 191 90
+                     C194 99, 167 122, 164 132
+                     C161 142, 175 174, 167 180
+                     C159 186, 131 167, 120 167
+                     C109 167, 81 186, 73 180
+                     C65 174, 79 142, 76 132
+                     C73 122, 46 99, 49 90
+                     C52 81, 86 82, 94 75
+                     C102 68, 111 34, 120 34 Z"
+                  fill="url(#glazeGrad)" opacity="0.55" />
+
+            <!-- 귀여운 표정 -->
+            <!-- 왼쪽 눈 -->
+            <circle cx="96" cy="116" r="6.5" fill="#451A03" />
+            <circle cx="94" cy="114" r="2.2" fill="#FFFFFF" />
+            <!-- 오른쪽 눈 -->
+            <circle cx="144" cy="116" r="6.5" fill="#451A03" />
+            <circle cx="142" cy="114" r="2.2" fill="#FFFFFF" />
+            <!-- 발그레한 볼터치 -->
+            <ellipse cx="82" cy="127" rx="8" ry="4.5" fill="#F87171" opacity="0.65" />
+            <ellipse cx="158" cy="127" rx="8" ry="4.5" fill="#F87171" opacity="0.65" />
+            <!-- 미소 입 -->
+            <path d="M111 125 Q120 135 129 125" fill="none" stroke="#451A03" stroke-width="4" stroke-linecap="round" />
+
+            <!-- 별가루 스프링클 장식 -->
+            <circle cx="120" cy="62" r="3.5" fill="#FFFBEB" />
+            <circle cx="84" cy="92" r="3" fill="#FDE047" />
+            <circle cx="156" cy="92" r="3" fill="#FDE047" />
+            <circle cx="92" cy="154" r="3.5" fill="#FFFBEB" />
+            <circle cx="148" cy="154" r="3.5" fill="#FFFBEB" />
+            <circle cx="120" cy="158" r="2.8" fill="#FDE047" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-sm font-medium text-amber-800 bg-amber-100/80 px-4 py-2 rounded-full border border-amber-200/80">
+        ✨ 별빛 빵을 클릭해 따끈따끈한 빵을 구워보세요!
+      </p>
+
+      <!-- 제빵소 누적 통계 요약 -->
+      <div class="w-full mt-6 pt-4 border-t border-amber-200/80 grid grid-cols-2 gap-3 text-left text-xs text-amber-900/80">
+        <div class="bg-amber-50/80 p-3 rounded-xl border border-amber-200/60">
+          <div class="text-amber-700">총 구운 빵</div>
+          <div class="font-bold text-sm text-amber-950 mt-0.5" id="totalBakedDisplay">0개</div>
+        </div>
+        <div class="bg-amber-50/80 p-3 rounded-xl border border-amber-200/60">
+          <div class="text-amber-700">총 클릭 횟수</div>
+          <div class="font-bold text-sm text-amber-950 mt-0.5" id="totalClicksDisplay">0회</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 우측 패널: 업그레이드 및 제빵소 상점 -->
+    <section class="lg:col-span-7 flex flex-col gap-6">
+
+      <!-- 1. 클릭 파워 업그레이드 섹션 -->
+      <div class="bg-white/85 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-xl border-2 border-amber-200/80">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🪄</span>
+            <h2 class="font-title text-xl sm:text-2xl text-amber-950">제빵 도구 강화 (클릭당 생산량)</h2>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300/60">
+            손맛 업그레이드
+          </span>
+        </div>
+
+        <div id="clickUpgradesContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- JS로 동적 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 2. 자동 생산 건물 상점 섹션 -->
+      <div class="bg-white/85 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-xl border-2 border-amber-200/80">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🏪</span>
+            <h2 class="font-title text-xl sm:text-2xl text-amber-950">별빛 제빵소 확장 (자동 생산)</h2>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 border border-orange-300/60">
+            초당 자동 굽기
+          </span>
+        </div>
+
+        <div id="buildingsContainer" class="flex flex-col gap-3">
+          <!-- JS로 동적 렌더링 -->
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 하단 푸터 -->
+  <footer class="relative z-10 text-center py-3 px-4 text-xs text-amber-800/70">
+    별빛 제빵소 클리커 • 10초마다 자동 저장됩니다 • 가끔 나타나는 <strong class="text-amber-700">황금 별빵</strong>을 놓치지 마세요!
+  </footer>
+
+  <!-- 업적 모달 -->
+  <div id="achievementsModal" class="hidden fixed inset-0 z-50 bg-amber-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#FFFDF9] rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-amber-300 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-amber-200">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🏆</span>
+          <h3 class="font-title text-2xl text-amber-950">제빵소 명예의 전당</h3>
+        </div>
+        <button onclick="closeAchievementsModal()" class="w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div id="achievementsList" class="mt-4 overflow-y-auto flex-1 flex flex-col gap-2.5 pr-1">
+        <!-- JS로 동적 렌더링 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 초기화 확인 모달 (alert/confirm 대신 사용) -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-amber-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#FFFDF9] rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-rose-200 text-center">
+      <div class="text-4xl mb-2">⚠️</div>
+      <h3 class="font-title text-2xl text-amber-950 mb-2">제빵소를 초기화할까요?</h3>
+      <p class="text-sm text-amber-800/90 mb-6 leading-relaxed">
+        지금까지 모은 모든 별빛 빵, 건물, 업그레이드 및 업적 기록이 영구적으로 삭제됩니다.
+      </p>
+      <div class="flex gap-3">
+        <button onclick="closeResetModal()" class="flex-1 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-sm transition">
+          취소하기
+        </button>
+        <button onclick="confirmResetGame()" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md transition">
+          네, 초기화합니다
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. 게임 데이터 정의 (클릭 업그레이드, 자동 건물, 업적)
+       ========================================================================== */
+    const CLICK_UPGRADES_DATA = [
+      {
+        id: 'wooden_pin',
+        name: '나무 밀대',
+        icon: '🥖',
+        desc: '반죽을 고르게 밀어 클릭당 +1개 추가 생산',
+        baseCost: 25,
+        cpcBonus: 1
+      },
+      {
+        id: 'magic_mitts',
+        name: '마법의 오븐 장갑',
+        icon: '🧤',
+        desc: '뜨거운 별빛도 거뜬! 클릭당 +5개 추가 생산',
+        baseCost: 250,
+        cpcBonus: 5
+      },
+      {
+        id: 'golden_mixer',
+        name: '황금 반죽기',
+        icon: '🥣',
+        desc: '황금빛 회전력으로 클릭당 +25개 추가 생산',
+        baseCost: 2500,
+        cpcBonus: 25
+      }
+    ];
+
+    const BUILDINGS_DATA = [
+      {
+        id: 'apprentice',
+        name: '견습 제빵사',
+        icon: '🧑‍🍳',
+        desc: '성실한 견습생이 정성껏 별빛 반죽을 빚습니다.',
+        baseCost: 15,
+        baseCps: 1
+      },
+      {
+        id: 'magic_oven',
+        name: '마법 오븐',
+        icon: '🔥',
+        desc: '은은한 별빛 불꽃으로 빵을 노릇노릇하게 굽습니다.',
+        baseCost: 100,
+        baseCps: 5
+      },
+      {
+        id: 'stardust_mill',
+        name: '별가루 방앗간',
+        icon: '🎐',
+        desc: '밤하늘의 유성을 빻아 최고급 별가루 밀가루를 만듭니다.',
+        baseCost: 650,
+        baseCps: 25
+      },
+      {
+        id: 'cloud_courier',
+        name: '구름 배달부',
+        icon: '☁️',
+        desc: '푹신한 뭉게구름을 타고 온 마을에 빵을 배달합니다.',
+        baseCost: 3500,
+        baseCps: 120
+      },
+      {
+        id: 'galactic_factory',
+        name: '은하계 빵 공장',
+        icon: '🏭',
+        desc: '은하수 컨베이어 벨트에서 끝없이 별빵이 쏟아집니다.',
+        baseCost: 20000,
+        baseCps: 600
+      },
+      {
+        id: 'dimensional_bakery',
+        name: '차원문 베이커리',
+        icon: '🌌',
+        desc: '평행우주의 모든 제빵소에서 구운 빵을 소환합니다.',
+        baseCost: 120000,
+        baseCps: 3200
+      }
+    ];
+
+    const ACHIEVEMENTS_DATA = [
+      {
+        id: 'first_bake',
+        title: '첫 빵 굽기',
+        desc: '별빛 빵을 처음으로 1개 구웠습니다.',
+        icon: '⭐',
+        condition: (s) => s.totalBaked >= 1
+      },
+      {
+        id: 'click_enthusiast',
+        title: '정성 가득 손길',
+        desc: '별빛 빵을 100번 클릭했습니다.',
+        icon: '👆',
+        condition: (s) => s.totalClicks >= 100
+      },
+      {
+        id: 'hundred_breads',
+        title: '동네 인기 빵집',
+        desc: '누적 별빛 빵 100개를 달성했습니다.',
+        icon: '🥐',
+        condition: (s) => s.totalBaked >= 100
+      },
+      {
+        id: 'thousand_breads',
+        title: '1,000개 달성!',
+        desc: '누적 별빛 빵 1,000개를 구워냈습니다.',
+        icon: '✨',
+        condition: (s) => s.totalBaked >= 1000
+      },
+      {
+        id: 'first_staff',
+        title: '든든한 동료들',
+        desc: '제빵소 건물을 총 10개 이상 보유했습니다.',
+        icon: '🤝',
+        condition: (s) => Object.values(s.buildings).reduce((a, b) => a + b, 0) >= 10
+      },
+      {
+        id: 'golden_catcher',
+        title: '행운의 별사냥꾼',
+        desc: '신비로운 황금 별빵을 클릭했습니다.',
+        icon: '🌠',
+        condition: (s) => s.goldenClicked >= 1
+      },
+      {
+        id: 'cps_master',
+        title: '자동화의 달인',
+        desc: '초당 생산량(CPS) 500개를 돌파했습니다.',
+        icon: '⚙️',
+        condition: (s) => getBaseCps() >= 500
+      },
+      {
+        id: 'bread_king',
+        title: '전설의 제빵왕',
+        desc: '누적 별빛 빵 100,000개를 달성했습니다!',
+        icon: '👑',
+        condition: (s) => s.totalBaked >= 100000
+      }
+    ];
+
+    const SAVE_KEY = 'starlight_bakery_save_v1';
+
+    /* ==========================================================================
+       2. 게임 상태 (State) 및 초기화
+       ========================================================================== */
+    let gameState = {
+      bread: 0,
+      totalBaked: 0,
+      totalClicks: 0,
+      goldenClicked: 0,
+      clickUpgrades: {
+        wooden_pin: 0,
+        magic_mitts: 0,
+        golden_mixer: 0
+      },
+      buildings: {
+        apprentice: 0,
+        magic_oven: 0,
+        stardust_mill: 0,
+        cloud_courier: 0,
+        galactic_factory: 0,
+        dimensional_bakery: 0
+      },
+      unlockedAchievements: [],
+      soundEnabled: true
+    };
+
+    let frenzyTimeRemaining = 0; // 피버 모드 남은 시간 (초)
+    let goldenSpawnTimeout = null;
+
+    /* ==========================================================================
+       3. Web Audio API 합성 사운드 시스템 (외부 파일 불필요)
+       ========================================================================== */
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!gameState.soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'click') {
+          // 쫀득하고 부드러운 팝 사운드
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.07);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'upgrade') {
+          // 경쾌한 화음 차임벨
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.07); // E5
+          osc.frequency.setValueAtTime(783.99, now + 0.14); // G5
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'golden') {
+          // 반짝이는 황금 보너스 사운드
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1174.66, now + 0.08);
+          osc.frequency.setValueAtTime(1318.51, now + 0.16);
+          osc.frequency.setValueAtTime(1760, now + 0.24);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        } else if (type === 'achievement') {
+          // 업적 달성 팡파르
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(739.99, now + 0.1);
+          osc.frequency.setValueAtTime(880, now + 0.2);
+          osc.frequency.setValueAtTime(1174.66, now + 0.3);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        }
+      } catch (e) {
+        // 오디오 차단 환경 무시
+      }
+    }
+
+    function toggleSound() {
+      gameState.soundEnabled = !gameState.soundEnabled;
+      updateSoundUI();
+      if (gameState.soundEnabled) playSound('click');
+      saveGame(false);
+    }
+
+    function updateSoundUI() {
+      const icon = document.getElementById('soundIcon');
+      const label = document.getElementById('soundLabel');
+      if (gameState.soundEnabled) {
+        icon.textContent = '🔊';
+        label.textContent = '효과음 켜짐';
+      } else {
+        icon.textContent = '🔇';
+        label.textContent = '효과음 꺼짐';
+      }
+    }
+
+    /* ==========================================================================
+       4. 핵심 계산 및 포맷팅 유틸리티
+       ========================================================================== */
+    function formatNumber(num) {
+      const n = Math.floor(num);
+      if (n < 10000) {
+        return n.toLocaleString('ko-KR');
+      }
+      if (n < 100000000) {
+        const man = Math.floor(n / 10000);
+        const rest = n % 10000;
+        return rest > 0 ? `${man.toLocaleString('ko-KR')}만 ${rest.toLocaleString('ko-KR')}` : `${man.toLocaleString('ko-KR')}만`;
+      }
+      const eok = (n / 100000000).toFixed(2);
+      return `${eok}억`;
+    }
+
+    function getMultiplier() {
+      return frenzyTimeRemaining > 0 ? 2 : 1;
+    }
+
+    function getBaseCpc() {
+      let cpc = 1;
+      for (const upg of CLICK_UPGRADES_DATA) {
+        const count = gameState.clickUpgrades[upg.id] || 0;
+        cpc += count * upg.cpcBonus;
+      }
+      return cpc;
+    }
+
+    function getCurrentCpc() {
+      return getBaseCpc() * getMultiplier();
+    }
+
+    function getBaseCps() {
+      let cps = 0;
+      for (const b of BUILDINGS_DATA) {
+        const count = gameState.buildings[b.id] || 0;
+        cps += count * b.baseCps;
+      }
+      return cps;
+    }
+
+    function getCurrentCps() {
+      return getBaseCps() * getMultiplier();
+    }
+
+    function getItemCost(baseCost, ownedCount) {
+      return Math.floor(baseCost * Math.pow(1.15, ownedCount));
+    }
+
+    /* ==========================================================================
+       5. 사용자 인터랙션 (클릭, 구매, 황금 별빵 이벤트)
+       ========================================================================== */
+    function handleBreadClick(event) {
+      const amount = getCurrentCpc();
+      gameState.bread += amount;
+      gameState.totalBaked += amount;
+      gameState.totalClicks += 1;
+
+      playSound('click');
+
+      // 버튼 애니메이션 트리거
+      const btn = document.getElementById('mainBreadBtn');
+      btn.classList.remove('bread-clicked');
+      void btn.offsetWidth; // 리플로우 강제
+      btn.classList.add('bread-clicked');
+      setTimeout(() => btn.classList.remove('bread-clicked'), 90);
+
+      // 클릭 위치 계산 (키보드 엔터/스페이스 대응 포함)
+      let x = window.innerWidth / 2;
+      let y = window.innerHeight / 2;
+      if (event && event.clientX && event.clientY) {
+        x = event.clientX;
+        y = event.clientY;
+      } else {
+        const rect = btn.getBoundingClientRect();
+        x = rect.left + rect.width / 2;
+        y = rect.top + rect.height / 2;
+      }
+
+      spawnFloatingText(x, y, `+${formatNumber(amount)}`);
+      checkAchievements();
+      updateUI();
+    }
+
+    function spawnFloatingText(x, y, text) {
+      const el = document.createElement('div');
+      el.className = 'floating-text text-xl sm:text-2xl';
+      // 살짝 좌우 랜덤 오프셋으로 겹침 방지
+      const offsetX = (Math.random() - 0.5) * 36;
+      el.style.left = `${x + offsetX}px`;
+      el.style.top = `${y - 16}px`;
+      el.textContent = text;
+      document.body.appendChild(el);
+
+      setTimeout(() => {
+        el.remove();
+      }, 850);
+    }
+
+    function buyClickUpgrade(id) {
+      const upg = CLICK_UPGRADES_DATA.find(u => u.id === id);
+      if (!upg) return;
+
+      const owned = gameState.clickUpgrades[id] || 0;
+      const cost = getItemCost(upg.baseCost, owned);
+
+      if (gameState.bread >= cost) {
+        gameState.bread -= cost;
+        gameState.clickUpgrades[id] = owned + 1;
+        playSound('upgrade');
+        showToast(`🪄 ${upg.name} 강화 완료! (Lv.${owned + 1})`);
+        checkAchievements();
+        renderShop();
+        updateUI();
+      }
+    }
+
+    function buyBuilding(id) {
+      const b = BUILDINGS_DATA.find(item => item.id === id);
+      if (!b) return;
+
+      const owned = gameState.buildings[id] || 0;
+      const cost = getItemCost(b.baseCost, owned);
+
+      if (gameState.bread >= cost) {
+        gameState.bread -= cost;
+        gameState.buildings[id] = owned + 1;
+        playSound('upgrade');
+        showToast(`🏪 ${b.name} 영입 완료! (보유: ${owned + 1}개)`);
+        checkAchievements();
+        renderShop();
+        updateUI();
+      }
+    }
+
+    /* ==========================================================================
+       6. 황금 별빵 랜덤 보너스 이벤트
+       ========================================================================== */
+    function scheduleGoldenStarBread() {
+      // 25초 ~ 50초 사이 랜덤 등장
+      const delay = 25000 + Math.random() * 25000;
+      goldenSpawnTimeout = setTimeout(() => {
+        spawnGoldenStarBread();
+        scheduleGoldenStarBread();
+      }, delay);
+    }
+
+    function spawnGoldenStarBread() {
+      const layer = document.getElementById('goldenEventLayer');
+      if (layer.children.length > 0) return; // 이미 떠 있으면 중복 방지
+
+      const goldenEl = document.createElement('button');
+      goldenEl.className = 'golden-star-bread flex flex-col items-center focus:outline-none';
+      goldenEl.setAttribute('aria-label', '황금 별빵 보너스 클릭');
+
+      // 화면 안쪽 안전한 좌표 계산
+      const margin = 80;
+      const randX = margin + Math.random() * (window.innerWidth - margin * 2);
+      const randY = margin + 40 + Math.random() * (window.innerHeight - margin * 2 - 40);
+
+      goldenEl.style.left = `${randX}px`;
+      goldenEl.style.top = `${randY}px`;
+
+      goldenEl.innerHTML = `
+        <div class="text-5xl sm:text-6xl select-none">🌟</div>
+        <span class="mt-1 px-2.5 py-0.5 rounded-full bg-amber-500 text-white font-title text-xs shadow-md border border-yellow-200 whitespace-nowrap">
+          황금 별빵 클릭!
+        </span>
+      `;
+
+      let clicked = false;
+      goldenEl.onclick = (e) => {
+        if (clicked) return;
+        clicked = true;
+        playSound('golden');
+        gameState.goldenClicked += 1;
+
+        // 50% 확률로 즉시 대량 보너스, 50% 확률로 15초간 생산량 2배 피버!
+        if (Math.random() < 0.5) {
+          const bonus = Math.max(50, Math.floor(getBaseCps() * 20 + getBaseCpc() * 15));
+          gameState.bread += bonus;
+          gameState.totalBaked += bonus;
+          spawnFloatingText(e.clientX || randX, e.clientY || randY, `✨ +${formatNumber(bonus)}개!`);
+          showToast(`🌠 행운의 황금 별빵! 즉시 ${formatNumber(bonus)}개 획득!`);
+        } else {
+          frenzyTimeRemaining = 15;
+          document.body.classList.add('frenzy-active');
+          document.getElementById('frenzyBanner').classList.remove('hidden');
+          document.getElementById('frenzyTimer').textContent = frenzyTimeRemaining;
+          showToast(`🔥 황금 별빛 피버 발동! 15초 동안 모든 생산량 2배!`);
+        }
+
+        checkAchievements();
+        updateUI();
+        goldenEl.remove();
+      };
+
+      layer.appendChild(goldenEl);
+
+      // 9초 동안 클릭하지 않으면 서서히 사라짐
+      setTimeout(() => {
+        if (!clicked && goldenEl.parentNode) {
+          goldenEl.style.opacity = '0';
+          setTimeout(() => goldenEl.remove(), 300);
+        }
+      }, 9000);
+    }
+
+    /* ==========================================================================
+       7. 업적 시스템 및 토스트 알림
+       ========================================================================== */
+    function checkAchievements() {
+      let newlyUnlocked = false;
+      for (const ach of ACHIEVEMENTS_DATA) {
+        if (!gameState.unlockedAchievements.includes(ach.id)) {
+          if (ach.condition(gameState)) {
+            gameState.unlockedAchievements.push(ach.id);
+            newlyUnlocked = true;
+            playSound('achievement');
+            showToast(`🏆 업적 달성: [${ach.title}]`);
+          }
+        }
+      }
+      if (newlyUnlocked) {
+        updateAchievementBadge();
+      }
+    }
+
+    function updateAchievementBadge() {
+      const badge = document.getElementById('achBadgeCount');
+      badge.textContent = `${gameState.unlockedAchievements.length}/${ACHIEVEMENTS_DATA.length}`;
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'bg-amber-950/90 text-amber-50 px-4 py-2.5 rounded-2xl shadow-lg border border-amber-400/50 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 transform translate-y-0 opacity-100';
+      toast.textContent = message;
+
+      container.appendChild(toast);
+
+      // 최대 3개까지만 화면에 표시
+      while (container.children.length > 3) {
+        container.removeChild(container.firstChild);
+      }
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    /* ==========================================================================
+       8. UI 렌더링 및 업데이트 루프
+       ========================================================================== */
+    function renderShop() {
+      // 1) 클릭 업그레이드 렌더링
+      const clickContainer = document.getElementById('clickUpgradesContainer');
+      clickContainer.innerHTML = CLICK_UPGRADES_DATA.map(upg => {
+        const owned = gameState.clickUpgrades[upg.id] || 0;
+        const cost = getItemCost(upg.baseCost, owned);
+        const canAfford = gameState.bread >= cost;
+
+        return `
+          <button
+            id="btn-upg-${upg.id}"
+            onclick="buyClickUpgrade('${upg.id}')"
+            ${canAfford ? '' : 'disabled'}
+            class="text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col justify-between gap-2 ${
+              canAfford
+                ? 'bg-amber-50/90 hover:bg-amber-100 border-amber-300 shadow-sm hover:-translate-y-0.5 cursor-pointer'
+                : 'bg-stone-100/80 border-stone-200 opacity-60 cursor-not-allowed'
+            }"
+          >
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-2xl">${upg.icon}</span>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950">Lv.${owned}</span>
+              </div>
+              <div class="font-bold text-amber-950 text-sm sm:text-base mt-1.5">${upg.name}</div>
+              <p class="text-[11px] text-amber-800/80 leading-snug mt-0.5">${upg.desc}</p>
+            </div>
+            <div class="pt-2 border-t border-amber-200/60 flex items-center justify-between text-xs font-bold">
+              <span class="text-amber-700">+${upg.cpcBonus} CPC</span>
+              <span class="${canAfford ? 'text-amber-950' : 'text-stone-500'}">⭐ ${formatNumber(cost)}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // 2) 자동 생산 건물 렌더링
+      const buildingsContainer = document.getElementById('buildingsContainer');
+      buildingsContainer.innerHTML = BUILDINGS_DATA.map(b => {
+        const owned = gameState.buildings[b.id] || 0;
+        const cost = getItemCost(b.baseCost, owned);
+        const canAfford = gameState.bread >= cost;
+        const totalProd = owned * b.baseCps * getMultiplier();
+
+        return `
+          <button
+            id="btn-bld-${b.id}"
+            onclick="buyBuilding('${b.id}')"
+            ${canAfford ? '' : 'disabled'}
+            class="w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 ${
+              canAfford
+                ? 'bg-gradient-to-r from-amber-50/95 to-orange-50/90 hover:from-amber-100 hover:to-orange-100 border-amber-300 shadow-sm hover:-translate-y-0.5 cursor-pointer'
+                : 'bg-stone-100/80 border-stone-200 opacity-60 cursor-not-allowed'
+            }"
+          >
+            <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white border border-amber-200 flex items-center justify-center text-2xl sm:text-3xl shrink-0 shadow-inner">
+                ${b.icon}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-amber-950 text-base sm:text-lg">${b.name}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950">보유 ${owned}개</span>
+                </div>
+                <p class="text-xs text-amber-800/80 truncate mt-0.5">${b.desc}</p>
+                <div class="text-[11px] font-bold text-amber-700 mt-1">
+                  개당 +${formatNumber(b.baseCps)}/초 ${owned > 0 ? `(현재 총 +${formatNumber(totalProd)}/초 생산 중)` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="shrink-0 text-right">
+              <div class="text-[11px] text-amber-700 font-medium">구매 비용</div>
+              <div class="font-title text-base sm:text-lg ${canAfford ? 'text-amber-950' : 'text-stone-500'}">
+                ⭐ ${formatNumber(cost)}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function updateUI() {
+      document.getElementById('breadCountDisplay').textContent = `${formatNumber(gameState.bread)}개`;
+      document.getElementById('cpsDisplay').textContent = `${formatNumber(getCurrentCps())}개/초`;
+      document.getElementById('cpcDisplay').textContent = `${formatNumber(getCurrentCpc())}개/클릭`;
+      document.getElementById('totalBakedDisplay').textContent = `${formatNumber(gameState.totalBaked)}개`;
+      document.getElementById('totalClicksDisplay').textContent = `${formatNumber(gameState.totalClicks)}회`;
+
+      // 상점 버튼 활성/비활성 상태만 가볍게 동기화
+      for (const upg of CLICK_UPGRADES_DATA) {
+        const btn = document.getElementById(`btn-upg-${upg.id}`);
+        if (!btn) continue;
+        const owned = gameState.clickUpgrades[upg.id] || 0;
+        const cost = getItemCost(upg.baseCost, owned);
+        const canAfford = gameState.bread >= cost;
+        if (btn.disabled === canAfford) {
+          renderShop();
+          return;
+        }
+      }
+
+      for (const b of BUILDINGS_DATA) {
+        const btn = document.getElementById(`btn-bld-${b.id}`);
+        if (!btn) continue;
+        const owned = gameState.buildings[b.id] || 0;
+        const cost = getItemCost(b.baseCost, owned);
+        const canAfford = gameState.bread >= cost;
+        if (btn.disabled === canAfford) {
+          renderShop();
+          return;
+        }
+      }
+    }
+
+    /* ==========================================================================
+       9. 모달 제어 (업적 & 초기화)
+       ========================================================================== */
+    function openAchievementsModal() {
+      const list = document.getElementById('achievementsList');
+      list.innerHTML = ACHIEVEMENTS_DATA.map(ach => {
+        const unlocked = gameState.unlockedAchievements.includes(ach.id);
+        return `
+          <div class="p-3.5 rounded-2xl border flex items-center gap-3.5 ${
+            unlocked
+              ? 'bg-amber-50 border-amber-300 shadow-sm'
+              : 'bg-stone-100/70 border-stone-200 opacity-60'
+          }">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shrink-0 ${
+              unlocked ? 'bg-amber-200/80' : 'bg-stone-200 grayscale'
+            }">
+              ${unlocked ? ach.icon : '🔒'}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-sm text-amber-950">${ach.title}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  unlocked ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-600'
+                }">
+                  ${unlocked ? '달성 완료' : '미달성'}
+                </span>
+              </div>
+              <p class="text-xs text-amber-800/80 mt-0.5">${ach.desc}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('achievementsModal').classList.remove('hidden');
+    }
+
+    function closeAchievementsModal() {
+      document.getElementById('achievementsModal').classList.add('hidden');
+    }
+
+    function openResetModal() {
+      document.getElementById('resetModal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('resetModal').classList.add('hidden');
+    }
+
+    function confirmResetGame() {
+      localStorage.removeItem(SAVE_KEY);
+      gameState = {
+        bread: 0,
+        totalBaked: 0,
+        totalClicks: 0,
+        goldenClicked: 0,
+        clickUpgrades: { wooden_pin: 0, magic_mitts: 0, golden_mixer: 0 },
+        buildings: {
+          apprentice: 0,
+          magic_oven: 0,
+          stardust_mill: 0,
+          cloud_courier: 0,
+          galactic_factory: 0,
+          dimensional_bakery: 0
+        },
+        unlockedAchievements: [],
+        soundEnabled: gameState.soundEnabled
+      };
+      frenzyTimeRemaining = 0;
+      document.body.classList.remove('frenzy-active');
+      document.getElementById('frenzyBanner').classList.add('hidden');
+
+      closeResetModal();
+      updateAchievementBadge();
+      renderShop();
+      updateUI();
+      showToast('🔄 제빵소가 새롭게 초기화되었습니다!');
+    }
+
+    /* ==========================================================================
+       10. 저장 및 불러오기 (localStorage)
+       ========================================================================== */
+    function saveGame(notify = false) {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(gameState));
+        if (notify) {
+          showToast('💾 제빵소 진행 상황이 안전하게 저장되었습니다!');
+        }
+      } catch (e) {
+        // 스토리지 제한 예외 처리
+      }
+    }
+
+    function manualSave() {
+      playSound('click');
+      saveGame(true);
+    }
+
+    function loadGame() {
+      try {
+        const saved = localStorage.getItem(SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          gameState = {
+            ...gameState,
+            ...parsed,
+            clickUpgrades: { ...gameState.clickUpgrades, ...(parsed.clickUpgrades || {}) },
+            buildings: { ...gameState.buildings, ...(parsed.buildings || {}) },
+            unlockedAchievements: parsed.unlockedAchievements || []
+          };
+        }
+      } catch (e) {
+        // 파싱 오류 시 기본값 유지
+      }
+    }
+
+    /* ==========================================================================
+       11. 배경 별빛 장식 및 메인 게임 루프
+       ========================================================================== */
+    function initBackgroundStars() {
+      const container = document.getElementById('bgStarsContainer');
+      const icons = ['✦', '✧', '⋆', '✨'];
+      for (let i = 0; i < 18; i++) {
+        const star = document.createElement('div');
+        star.className = 'bg-star text-amber-400/60 select-none';
+        star.textContent = icons[i % icons.length];
+        star.style.left = `${Math.random() * 96 + 2}%`;
+        star.style.top = `${Math.random() * 94 + 2}%`;
+        star.style.fontSize = `${10 + Math.random() * 14}px`;
+        star.style.animationDelay = `${Math.random() * 3.5}s`;
+        container.appendChild(star);
+      }
+    }
+
+    // 0.1초(100ms)마다 자동 생산량 반영
+    let lastTick = Date.now();
+    setInterval(() => {
+      const now = Date.now();
+      const dt = (now - lastTick) / 1000;
+      lastTick = now;
+
+      const cps = getCurrentCps();
+      if (cps > 0) {
+        const produced = cps * dt;
+        gameState.bread += produced;
+        gameState.totalBaked += produced;
+        checkAchievements();
+        updateUI();
+      }
+    }, 100);
+
+    // 1초마다 피버 타이머 감소
+    setInterval(() => {
+      if (frenzyTimeRemaining > 0) {
+        frenzyTimeRemaining -= 1;
+        const timerEl = document.getElementById('frenzyTimer');
+        if (timerEl) timerEl.textContent = frenzyTimeRemaining;
+
+        if (frenzyTimeRemaining <= 0) {
+          document.body.classList.remove('frenzy-active');
+          document.getElementById('frenzyBanner').classList.add('hidden');
+          renderShop();
+          updateUI();
+          showToast('✨ 황금 별빛 피버 타임이 종료되었습니다.');
+        }
+      }
+    }, 1000);
+
+    // 10초마다 자동 저장
+    setInterval(() => {
+      saveGame(false);
+    }, 10000);
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      loadGame();
+      initBackgroundStars();
+      updateSoundUI();
+      updateAchievementBadge();
+      renderShop();
+      updateUI();
+      scheduleGoldenStarBread();
+    });
+  </script>
+</body>
+</html>
